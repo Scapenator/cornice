@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Cornice Orologio</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Cornice">
+<meta name="format-detection" content="telephone=no">
+<meta name="theme-color" content="#0C0E12">
+<link rel="apple-touch-icon" href="icona-180.png">
+<link rel="icon" href="icona-180.png">
+<link rel="manifest" href="manifest.json">
+<script>
+// Se qualcosa va storto si legge il motivo, invece di una pagina vuota
+window.onerror = function (msg, file, line) {
+  var b = document.getElementById('errore');
+  if (!b) {
+    b = document.createElement('div');
+    b.id = 'errore';
+    b.style.cssText = 'position:fixed;left:10px;right:10px;bottom:10px;z-index:999;background:#7a1f1f;color:#fff;font:14px sans-serif;padding:12px;border-radius:8px';
+    b.onclick = function () { b.parentNode.removeChild(b); };
+    document.documentElement.appendChild(b);
+  }
+  b.textContent = 'Errore: ' + msg + ' (' + String(file).split('/').pop() + ', riga ' + line + ') - tocca per chiudere';
+};
+window.addEventListener('unhandledrejection', function (e) {
+  window.onerror(e.reason && e.reason.message || String(e.reason), 'promessa', 0);
+});
+</script>
+<link rel="stylesheet" href="stile.css">
+</head>
+<body>
+<div id="pager">
+  <div id="track">
+    <section class="page" id="p0">
+      <div id="backdrop"></div>
+      <div id="clock0" class="clock"></div>
+      <div id="dotsBg" class="vdots left"></div>
+      <div id="dotsSt" class="vdots right"></div>
+      <button id="alarmChip" class="chip left"></button>
+      <button id="eventChip" class="chip right" hidden></button>
+    </section>
+    <section class="page tiles" id="p1">
+      <div class="card" style="flex:1"><div id="clock1" class="clock"></div></div>
+      <div class="card" style="flex:1"><canvas id="cwCard"></canvas></div>
+    </section>
+    <section class="page tiles" id="p2">
+      <div class="card blue" style="flex:42"><canvas id="wMain"></canvas></div>
+      <div class="col" style="flex:58">
+        <div class="card" style="flex:5"><canvas id="wHours"></canvas></div>
+        <div class="row" style="flex:2">
+          <div class="card"><canvas id="wWind"></canvas></div>
+          <div class="card"><canvas id="wHum"></canvas></div>
+          <div class="card"><canvas id="wUv"></canvas></div>
+        </div>
+        <div class="row" style="flex:2">
+          <div class="card"><canvas id="wRain"></canvas></div>
+          <div class="card"><canvas id="wSun"></canvas></div>
+        </div>
+      </div>
+    </section>
+    <section class="page tiles" id="p3">
+      <div class="card" style="flex:52"><div id="month"></div></div>
+      <div class="card" style="flex:48"><div id="agenda">
+        <div id="agendaHead"><b id="agendaTitle"></b><button id="agendaAdd">+</button></div>
+        <div id="agendaList" class="scroll"></div>
+      </div></div>
+    </section>
+    <section class="page" id="p4">
+      <div id="layerA" class="layer"><canvas></canvas><img alt=""></div>
+      <div id="layerB" class="layer"><canvas></canvas><img alt=""></div>
+      <div id="photoEmpty"><p>Nessuna foto ancora</p><button id="photoAdd">Aggiungi foto</button></div>
+      <div id="photoClock"><div id="pcTime"></div><div id="pcDate"></div></div>
+      <div id="photoBadge"><canvas></canvas><span></span></div>
+      <div id="photoDate"></div>
+      <div id="photoPaused">❚❚&ensp;In pausa · tocca per riprendere</div>
+    </section>
+  </div>
+</div>
+<div id="bar"><span id="place"></span><button id="gear" aria-label="Impostazioni"></button></div>
+<div id="dots"></div>
+<div id="toast"></div>
+<div id="night"></div>
+<div id="screens"></div>
+<script src="disegni.js"></script>
+<script src="app.js"></script>
+<script src="foto.js"></script>
+<script src="sveglie.js"></script>
+<script>App.start();</script>
+</body>
+</html>
