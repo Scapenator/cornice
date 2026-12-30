@@ -1,5 +1,5 @@
 /* Tiene una copia dell'app per aprirla anche senza internet; con internet usa sempre la versione nuova. */
-var CACHE = 'cornice-1.0';
+var CACHE = 'cornice-1.2';
 var FILES = ['./', 'index.html', 'stile.css', 'disegni.js', 'app.js', 'foto.js', 'sveglie.js', 'manifest.json', 'icona-180.png'];
 
 self.addEventListener('install', function (e) {

@@ -25,6 +25,8 @@ Si passa da una all'altra scorrendo a destra o a sinistra.
 - **Calendario**: vista mensile con le festività italiane e impegni aggiunti a mano.
 - **Cornice foto**: foto divise in album, con intervallo, ordine e dimensione dell'ora regolabili.
 - **Sveglie**: più sveglie con giorni, nota, cinque suoni e posticipa.
+- **Cambio pagina automatico**: orologio, meteo e calendario possono scorrere da soli, ogni 10 secondi fino a 10 minuti. La cornice foto resta fuori dal giro.
+- **Luminosità e volume**: due cursori nelle impostazioni, per lo schermo e per le sveglie.
 - **Ore notturne**: quadrante e luminosità più adatti al buio.
 - **Orizzontale e verticale**: ogni pagina si adatta all'orientamento.
 
@@ -52,6 +54,7 @@ Si passa da una all'altra scorrendo a destra o a sinistra.
 
 ## Limiti
 
+- Luminosità e volume si possono solo abbassare rispetto ai livelli impostati sull'iPad: Safari non permette di comandarli direttamente.
 - Le sveglie suonano **solo con l'app aperta e lo schermo acceso**. Dopo ogni avvio bisogna toccare lo schermo una volta, perché iOS lo richiede per riprodurre suoni.
 - Gli impegni sono quelli inseriti nell'app, non quelli del Calendario di iOS.
 - L'app conserva copie ridotte delle foto. Se lo spazio scarseggia iOS può eliminarle: tieni sempre gli originali.

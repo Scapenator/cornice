@@ -1,7 +1,7 @@
 /* Cornice Orologio per iPad: pagine, scorrimento, meteo, calendario, impostazioni. (Safari 12) */
 (function () {
   'use strict';
-  var App = window.App = { VERSION: '1.0' };
+  var App = window.App = { VERSION: '1.2' };
   var $ = App.$ = function (id) { return document.getElementById(id); };
   var CLOCK = 0, CW = 1, WEATHER = 2, CAL = 3, PHOTOS = 4, PAGES = 5;
   var DAY = 86400000;
@@ -102,16 +102,64 @@
       line(label, b);
       return o;
     };
+    o.slider = function (label, value, min, onMove, onEnd) { line(label, App.slider(value, min, onMove, onEnd)); return o; };
     o.note = function (t) { body.appendChild(el('div', 'note', t)); return o; };
     o.foot = function (text, cb, main) { foot.appendChild(App.btn(main ? 'main' : '', text, cb)); return o; };
     return o;
   };
+  /** Cursore da min a 100, a passi di 5. Fatto a mano: quello di Safari non riceve il trascinamento, bloccato in gestures(). */
+  App.slider = function (value, min, onMove, onEnd) {
+    var s = el('div', 'slider'), bar = el('div', 'bar'), fill = el('i'), knob = el('b'), num = el('span'), start = null, drag = false, touch = 0;
+    bar.appendChild(fill); bar.appendChild(knob); s.appendChild(bar); s.appendChild(num);
+    function draw() { fill.style.width = knob.style.left = (value - min) / (100 - min) * 100 + '%'; num.textContent = value + '%'; }
+    function to(x) {
+      var r = bar.getBoundingClientRect(), v = min + Math.max(0, Math.min(1, (x - r.left) / r.width)) * (100 - min);
+      v = Math.round(v / 5) * 5;
+      if (v !== value) { value = v; draw(); if (onMove) onMove(v); }
+    }
+    function end() { drag = false; start = null; if (onEnd) onEnd(value); }
+    s.addEventListener('touchstart', function (e) { touch = Date.now(); drag = false; start = e.touches.length === 1 ? e.touches[0] : null; if (start) start = { x: start.clientX, y: start.clientY }; });
+    s.addEventListener('touchmove', function (e) {
+      if (!start) return;
+      var t = e.touches[0], dx = Math.abs(t.clientX - start.x), dy = Math.abs(t.clientY - start.y);
+      if (!drag) { if (dy > dx) { start = null; return; } drag = true; } // in verticale scorre la finestra
+      if (e.cancelable) e.preventDefault();
+      to(t.clientX);
+    }, { passive: false });
+    s.addEventListener('touchend', function (e) {
+      touch = Date.now();
+      if (!start) return;
+      to(e.changedTouches[0].clientX);
+      end();
+    });
+    s.addEventListener('touchcancel', function () { if (drag) end(); start = null; });
+    s.addEventListener('mousedown', function (e) {
+      if (e.button || Date.now() - touch < 1000) return;
+      function move(m) { to(m.clientX); }
+      function up() { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up); end(); }
+      e.preventDefault();
+      to(e.clientX);
+      window.addEventListener('mousemove', move); window.addEventListener('mouseup', up);
+    });
+    draw();
+    return s;
+  };
+  /** Safari non può cambiare la retroilluminazione: scurisco con un velo nero sopra a tutto. */
+  App.dim = function (v) {
+    var n = $('dim').style;
+    n.display = v < 100 ? 'block' : 'none';
+    n.opacity = 1 - v / 100;
+  };
+  App.brightness = function () { App.dim(App.get('brightness', 100)); };
   App.confirm = function (title, text, yes, cb) {
     var d = App.dialog(title);
     d.note(text).foot('Annulla', d.close).foot(yes, function () { d.close(); cb(); }, true);
   };
   function settings(title) {
-    var d = App.dialog(title);
+    var d = App.dialog(title, Sveglie.quiet);
+    d.body.parentNode.classList.add('set');
+    d.slider('Luminosità', App.get('brightness', 100), 20, App.dim, function (v) { App.set('brightness', v); })
+      .slider('Volume sveglie', Sveglie.volume(), 10, null, Sveglie.setVolume);
     d.done = function () {
       d.note('Cornice Orologio per iPad, versione ' + App.VERSION);
       d.foot('Fatto', d.close, true);
@@ -140,13 +188,15 @@
 
   // ---------------- pagine e scorrimento ----------------
 
-  var page = 0, track, dragged = false, g = null;
+  var page = 0, track, dragged = false, g = null, wrap = 0, still = Date.now();
   function moveTo(p, anim, dx) {
-    track.style.transition = anim ? 'transform .28s ease-out' : 'none';
+    if (wrap) { clearTimeout(wrap); wrap = 0; $('p0').style.left = $('p0').style.zIndex = ''; }
+    track.style.transition = anim ? 'transform ' + (anim === 'slow' ? '.6s' : '.28s') + ' ease-out' : 'none';
     track.style.transform = 'translate3d(' + (-p * W + (dx || 0)) + 'px,0,0)';
   }
   App.setPage = function (p, now) {
     page = Math.max(0, Math.min(PAGES - 1, p));
+    still = Date.now();
     moveTo(page, !now);
     var ds = $('dots').children;
     for (var i = 0; i < ds.length; i++) ds[i].className = i === page ? 'on' : '';
@@ -158,6 +208,27 @@
     if (page === CAL) { selected = startOfDay(G.now()); month = null; calendar(); }
     Foto.active(page === PHOTOS);
   };
+
+  var AUTO = [0, 10, 15, 30, 60, 120, 300, 600];
+  /** Cambio pagina automatico: orologio, orologio e meteo, meteo, calendario e da capo. Le foto restano fuori. */
+  function autoPage() {
+    var sec = App.get('autoPage', 0);
+    // fermo se è aperta una finestra o se siamo sulle foto
+    if (!sec || page === PHOTOS || g || document.hidden || $('screens').children.length) { still = Date.now(); return; }
+    if (Date.now() - still < sec * 1000) return;
+    var from = page, next = (page + 1) % PHOTOS;
+    App.setPage(next, true);
+    // dal calendario si torna all'orologio nello stesso verso: per un attimo lo metto al posto delle foto
+    if (!next) { $('p0').style.left = '80%'; $('p0').style.zIndex = 2; }
+    track.style.transform = 'translate3d(' + -from * W + 'px,0,0)';
+    track.getBoundingClientRect(); // parte da qui
+    moveTo(from + 1, 'slow');
+    if (!next) wrap = setTimeout(function () { moveTo(page, false); }, 700);
+  }
+  function autoChoice(d) {
+    return d.choice('Cambia pagina ogni', AUTO.map(function (s) { return !s ? 'Mai' : s < 60 ? s + ' secondi' : s === 60 ? '1 minuto' : s / 60 + ' minuti'; }),
+      Math.max(0, AUTO.indexOf(App.get('autoPage', 0))), function (i) { App.set('autoPage', AUTO[i]); });
+  }
 
   function vertical(up, x, target) {
     if (page === CLOCK) { if (x < W / 2) changeBackground(up ? 1 : -1); else changeStyle(up ? 1 : -1); }
@@ -197,6 +268,7 @@
   }
   function gestures() {
     var p = $('pager');
+    ['touchstart', 'touchmove', 'mousedown'].forEach(function (x) { document.addEventListener(x, function () { still = Date.now(); }, true); });
     p.addEventListener('touchstart', function (e) {
       if (e.touches.length === 1) gStart(e.touches[0].clientX, e.touches[0].clientY, e.target);
       else if (g) { g = null; moveTo(page, true); }
@@ -277,7 +349,8 @@
         function (i) { App.set('nightFrom', i); applyNight(); }, function (i) { App.set('nightTo', i); applyNight(); })
       .check('Di notte usa l\'orologio "Notte"', App.get('nightStyle', false), function (on) { App.set('nightStyle', on); nightOverride = false; applyNight(); })
       .check('Di notte abbassa la luminosità', App.get('nightDim', true), function (on) { App.set('nightDim', on); applyNight(); })
-      .check('Mostra il prossimo impegno', App.get('showEvent', true), function (on) { App.set('showEvent', on); eventChip(); })
+      .check('Mostra il prossimo impegno', App.get('showEvent', true), function (on) { App.set('showEvent', on); eventChip(); });
+    autoChoice(d)
       .note('Scorri su o giù: a sinistra cambia lo sfondo, a destra l\'orologio.')
       .done();
   }
@@ -495,12 +568,12 @@
   function placeName() { var p = App.get('place', null); return p ? p.name : 'Scegli…'; }
   function cwSettings() {
     var d = settings('Impostazioni orologio e meteo');
-    d.choice('Orologio', G.NAMES, clock1.getStyle(), function (i) { clock1.setStyle(i); App.set('cardStyle', i); })
+    autoChoice(d).choice('Orologio', G.NAMES, clock1.getStyle(), function (i) { clock1.setStyle(i); App.set('cardStyle', i); })
       .button('Località del meteo', placeName(), function () { d.close(); cityPicker(); }).done();
   }
   function weatherSettings() {
     var d = settings('Impostazioni meteo');
-    d.button('Località', placeName(), function () { d.close(); cityPicker(); })
+    autoChoice(d).button('Località', placeName(), function () { d.close(); cityPicker(); })
       .button('Dati meteo', 'Aggiorna ora', function (b) { b.textContent = 'Aggiornamento…'; loadWeather(true); })
       .note('Previsioni di Open-Meteo.com').done();
   }
@@ -615,6 +688,7 @@
   function tick() {
     var now = G.now();
     Sveglie.check(now);
+    autoPage();
     if (now.getMinutes() === lastMinute) return;
     lastMinute = now.getMinutes();
     applyNight(); eventChip(); loadWeather(false); Foto.time(now);
@@ -643,6 +717,7 @@
     selected = startOfDay(G.now());
     if (App.get('wx', null)) { try { wx = parse(App.get('wx')); } catch (e) { wx = null; } }
 
+    App.brightness();
     gestures();
     $('gear').addEventListener('click', function () { [clockSettings, cwSettings, weatherSettings, null, Foto.settings][page](); });
     $('wMain').addEventListener('click', cityPicker);

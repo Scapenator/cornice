@@ -5,26 +5,43 @@
   var Sveglie = window.Sveglie = {};
   var LETTERS = ['L', 'M', 'M', 'G', 'V', 'S', 'D'], SHORT = ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'];
   var SOUNDS = ['Alba dolce', 'Campanelle', 'Carillon', 'Sveglia classica', 'Insistente'];
-  var audio, unlocked = false, wavs = {}, ringing = null, snooze = null, listScreen = null, previewTimer;
+  var audio, unlocked = false, waves = {}, wavs = {}, ringing = null, snooze = null, listScreen = null, previewTimer;
 
   function all() { return App.get('alarms', []); }
   function save(list) { App.set('alarms', list); chip(); if (listScreen) listScreen.draw(); }
 
   // ---------------- suoni, calcolati sul momento ----------------
 
+  /** iOS ignora audio.volume: il volume lo metto direttamente nei campioni. */
+  Sveglie.volume = function () { return App.get('volume', 100); };
+  Sveglie.setVolume = function (v) {
+    App.set('volume', v);
+    stop();
+    Object.keys(wavs).forEach(function (n) { URL.revokeObjectURL(wavs[n]); });
+    wavs = {};
+    var a = all().filter(function (x) { return x.on; })[0];
+    preview(a ? a.sound : 0, 3000);
+  };
+  Sveglie.quiet = function () { if (!ringing) stop(); };
+
   function wav(samples, rate) {
+    var gain = 32000 * Math.pow(Sveglie.volume() / 100, 1.5);
     var b = new ArrayBuffer(44 + samples.length * 2), v = new DataView(b), i;
     function s(o, t) { for (var k = 0; k < t.length; k++) v.setUint8(o + k, t.charCodeAt(k)); }
     s(0, 'RIFF'); v.setUint32(4, 36 + samples.length * 2, true); s(8, 'WAVEfmt ');
     v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
     v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
     s(36, 'data'); v.setUint32(40, samples.length * 2, true);
-    for (i = 0; i < samples.length; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, samples[i])) * 32000, true);
+    for (i = 0; i < samples.length; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, samples[i])) * gain, true);
     return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
   }
   function sound(n) {
-    if (wavs[n]) return wavs[n];
-    var rate = 22050, len = n === 'silenzio' ? 0.2 : n >= 3 ? 2 : 8, out = new Float32Array(Math.floor(rate * len));
+    var rate = 22050;
+    if (!waves[n]) waves[n] = wave(n, rate);
+    return wavs[n] || (wavs[n] = wav(waves[n], rate));
+  }
+  function wave(n, rate) {
+    var len = n === 'silenzio' ? 0.2 : n >= 3 ? 2 : 8, out = new Float32Array(Math.floor(rate * len));
     function note(at, freq, dur, vol, bell) {
       var from = Math.floor(at * rate), end = Math.min(out.length, from + Math.floor(dur * rate));
       for (var i = from; i < end; i++) {
@@ -38,7 +55,7 @@
     if (n === 2) [659, 587, 523, 587, 659, 659, 659, 587, 587, 587, 659, 784, 784, 659, 523, 392].forEach(function (f, k) { note(k * 0.47, f * 2, 0.9, 0.42, true); });
     if (n === 3) for (i = 0; i < 4; i++) { note(i * 0.16, 1976, 0.09, 0.6); note(1 + i * 0.16, 1976, 0.09, 0.6); }
     if (n === 4) for (i = 0; i < 10; i++) note(i * 0.2, i % 2 ? 1760 : 1397, 0.18, 0.7);
-    return wavs[n] = wav(out, rate);
+    return out;
   }
   function play(n, loop) {
     audio.loop = loop; audio.src = sound(n);
@@ -46,6 +63,7 @@
     return p || Promise.resolve();
   }
   function stop() { audio.pause(); clearTimeout(previewTimer); }
+  function preview(n, ms) { stop(); play(n, false).catch(function () {}); previewTimer = setTimeout(stop, ms); }
   /** iOS fa suonare solo dopo un tocco: al primo tocco faccio partire un suono muto. */
   function unlock() {
     if (unlocked) return;
@@ -90,10 +108,11 @@
     function time() { t.textContent = G.hm(G.now()); }
     time();
     var clock = setInterval(time, 1000), limit = setTimeout(end, 600000);
-    function end() { clearInterval(clock); clearTimeout(limit); stop(); s.close(); ringing = null; chip(); }
+    function end() { clearInterval(clock); clearTimeout(limit); stop(); s.close(); ringing = null; App.brightness(); chip(); }
     b.appendChild(btn('', 'Posticipa 5 min', function () { snooze = { at: new Date(G.now().getTime() + 300000), alarm: a }; end(); App.toast('Suonerà di nuovo tra 5 minuti'); }));
     b.appendChild(btn('', 'Spegni', end));
     $('night').style.opacity = 0;
+    App.dim(100); // mentre suona lo schermo è alla massima luminosità
     play(a.sound, true).catch(function () { n.textContent = (a.note ? a.note + ' — ' : '') + 'tocca lo schermo per sentire il suono'; });
   }
   Sveglie.ring = ring;
@@ -112,7 +131,7 @@
   // ---------------- elenco ----------------
 
   function openList() {
-    var s = App.screen('full', function () { listScreen = null; }), top = el('div', 'top'), box = el('div', 'in scroll');
+    var s = App.screen('full', function () { listScreen = null; Sveglie.quiet(); }), top = el('div', 'top'), box = el('div', 'in scroll');
     top.appendChild(btn('', '‹ Orologio', function () { stop(); s.close(); }));
     top.appendChild(el('b', '', 'Sveglie'));
     top.appendChild(btn('blueBtn', '+ Nuova', function () { edit(null); }));
@@ -121,7 +140,7 @@
     draw();
     function draw() {
       box.textContent = '';
-      var best = chip();
+      var best = chip(), vol = el('div', 'line');
       box.appendChild(el('div', 'note', best ? 'Prossima: ' + when(best) : 'Nessuna sveglia attiva'));
       all().slice().sort(function (a, b) { return a.h * 60 + a.m - b.h * 60 - b.m; }).forEach(function (a) {
         var r = el('div', 'alarm' + (a.on ? '' : ' off')), d = el('div', 'd'), sw = el('div', 'sw' + (a.on ? ' on' : ''));
@@ -135,7 +154,10 @@
         sw.addEventListener('click', function (e) { e.stopPropagation(); a.on = !a.on; a.last = ''; save(all()); });
         box.appendChild(r);
       });
-      box.appendChild(el('div', 'note', 'Suonano solo se l\'app è aperta e lo schermo è acceso: metti Blocco automatico su "Mai" e tieni l\'iPad in carica. Il volume è quello dell\'iPad.'));
+      vol.appendChild(el('div', 'lab', 'Volume sveglie'));
+      vol.appendChild(App.slider(Sveglie.volume(), 10, null, Sveglie.setVolume));
+      box.appendChild(vol);
+      box.appendChild(el('div', 'note', 'Suonano solo se l\'app è aperta e lo schermo è acceso: metti Blocco automatico su "Mai" e tieni l\'iPad in carica. Il 100% corrisponde al volume impostato con i tasti dell\'iPad: tienili alti e regola da qui.'));
     }
   }
 
@@ -191,9 +213,9 @@
     SOUNDS.forEach(function (n, i) { var o = el('option', '', n); o.value = i; sel.appendChild(o); });
     sel.value = a.sound;
     sel.style.cssText = 'flex:1;max-width:none;margin-right:1rem';
-    sel.addEventListener('change', function () { a.sound = parseInt(sel.value, 10); preview(); });
-    function preview() { stop(); play(a.sound, false).catch(function () {}); previewTimer = setTimeout(stop, 6000); }
-    l.appendChild(sel); l.appendChild(btn('val short', '► Ascolta', preview));
+    sel.addEventListener('change', function () { a.sound = parseInt(sel.value, 10); listen(); });
+    function listen() { preview(a.sound, 6000); }
+    l.appendChild(sel); l.appendChild(btn('val short', '► Ascolta', listen));
     opts.appendChild(l);
     if (old) {
       var del = btn('item red', 'Elimina sveglia', function () {

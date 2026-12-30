@@ -49,6 +49,7 @@ button { font: inherit; color: inherit; background: none; border: 0; -webkit-app
 #toast { position: absolute; left: 50%; bottom: 6.6rem; width: -webkit-max-content; width: max-content; max-width: 90%; -webkit-transform: translateX(-50%); transform: translateX(-50%); background: rgba(34,38,47,.94); padding: .9rem 1.6rem; border-radius: 2rem; font-size: 1.3rem; text-align: center; opacity: 0; transition: opacity .3s; pointer-events: none; z-index: 30; }
 #toast.show { opacity: 1; }
 #night { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 1.5s; z-index: 15; }
+#dim { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: #000; display: none; pointer-events: none; z-index: 40; }
 
 /* calendario */
 #month { position: absolute; top: 0; left: 0; right: 0; bottom: 0; padding: .6rem 1rem 1rem; display: flex; flex-direction: column; }
@@ -121,6 +122,22 @@ button { font: inherit; color: inherit; background: none; border: 0; -webkit-app
 .blueBtn input { position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0; font-size: 100px; }
 .item { display: block; width: 100%; text-align: left; font-size: 1.5rem; min-height: 4.6rem; padding: 1rem .4rem; border-bottom: 1px solid #2A2F3A; }
 .red { color: #FF6B6B; }
+
+.slider { display: flex; align-items: center; width: 24rem; max-width: 60%; height: 4.4rem; cursor: pointer; }
+.slider .bar { position: relative; flex: 1; height: .6rem; margin: 0 1.2rem; border-radius: .3rem; background: #3A3F4A; }
+.slider .bar i { position: absolute; top: 0; left: 0; height: 100%; border-radius: .3rem; background: #2F80ED; }
+.slider .bar b { position: absolute; top: 50%; width: 2.4rem; height: 2.4rem; margin: -1.2rem 0 0 -1.2rem; border-radius: 50%; background: #fff; }
+.slider span { width: 4.6rem; text-align: right; color: #9AA0AA; }
+
+/* impostazioni: si vede tutto senza scorrere (in orizzontale su due colonne) */
+.set { width: 94%; max-height: 96%; }
+.set h2 { padding: 1.2rem 2rem .4rem; }
+.set .body { display: flex; flex-wrap: wrap; justify-content: space-between; }
+.set .line { width: 48%; min-height: 0; height: 4.4rem; }
+.set .note { width: 100%; padding: .4rem 0 0; }
+.set .line select, .set .line .val { min-width: 13rem; height: 3.6rem; padding: 0 .8rem; }
+.set .line .short { min-width: 6.4rem; padding: 0; }
+.portrait .set .line { width: 100%; height: 4rem; }
 
 /* sveglie a schermo intero */
 .full { background: #0C0E12; flex-direction: column; align-items: stretch; justify-content: flex-start; padding-top: var(--st); }
